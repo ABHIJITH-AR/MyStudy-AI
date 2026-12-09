@@ -9,9 +9,12 @@ const pyqPaperSchema = new mongoose.Schema(
     year: { type: String, required: true, trim: true, maxlength: 10 },
     examName: { type: String, default: '', trim: true, maxlength: 160 },
     file: {
+      // New uploads live in GridFS (fileId). storedName/path only exist on papers uploaded
+      // before the move and are still served from disk when the file is present.
+      fileId: { type: mongoose.Schema.Types.ObjectId, default: null },
       fileName: { type: String, required: true },
-      storedName: { type: String, required: true },
-      path: { type: String, required: true },
+      storedName: { type: String, default: '' },
+      path: { type: String, default: '' },
       size: { type: Number, default: 0 },
       mime: { type: String, default: 'application/pdf' }
     }
