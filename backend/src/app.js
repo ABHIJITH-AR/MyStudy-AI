@@ -39,7 +39,7 @@ const katexDir = path.resolve(here, '../../node_modules/katex/dist');
 
 export const app = express();
 
-// Behind Render/Vercel proxies, trust the first proxy hop so rate limiting uses real client IPs.
+// Behind a reverse proxy, trust the first proxy hop so rate limiting uses real client IPs.
 if (env.isProd) app.set('trust proxy', 1);
 
 app.disable('x-powered-by');
