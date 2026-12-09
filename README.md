@@ -231,7 +231,7 @@ Copy `backend/.env.example` to `backend/.env`. Never commit real secrets.
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` | SMTP server settings | — / `587` / `false` |
 | `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` | SMTP credentials and sender | — |
 | `UPLOAD_DIR` | Upload directory for local fallback | `uploads` |
-| `MAX_UPLOAD_MB` | Max material upload size | `15` |
+| `MAX_UPLOAD_MB` | Max size per material upload (file count is unlimited) | `50` |
 | `AI_RATE_LIMIT_PER_HOUR` | Per-user AI request limit | `40` |
 
 Generate a strong secret:

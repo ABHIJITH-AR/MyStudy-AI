@@ -25,7 +25,7 @@ export const env = {
   SMTP_PASS: process.env.SMTP_PASS || '',
   SMTP_FROM: process.env.SMTP_FROM || 'MyStudy AI <no-reply@mystudy.ai>',
   UPLOAD_DIR: process.env.UPLOAD_DIR || 'uploads',
-  MAX_UPLOAD_MB: Number(process.env.MAX_UPLOAD_MB || 15),
+  MAX_UPLOAD_MB: Number(process.env.MAX_UPLOAD_MB || 50),
   AI_RATE_LIMIT_PER_HOUR: Number(process.env.AI_RATE_LIMIT_PER_HOUR || 40)
 };
 
