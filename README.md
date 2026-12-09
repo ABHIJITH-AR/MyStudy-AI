@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="frontend/assets/icons/logo.jpeg" alt="MyStudy AI logo" width="110" />
-</p>
-
 <h1 align="center">MyStudy AI</h1>
 
 <p align="center">A study workspace for students.</p>
