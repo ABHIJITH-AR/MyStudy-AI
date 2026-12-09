@@ -32,8 +32,41 @@ const pdfFilter = (req, file, cb) => {
 export const pdfUpload = multer({
   storage: pdfStorage,
   fileFilter: pdfFilter,
-  limits: { fileSize: env.MAX_UPLOAD_MB * 1024 * 1024 }
+  // Syllabus PDFs are read fully into memory for AI analysis, so keep a safety cap.
+  limits: { fileSize: 50 * 1024 * 1024 }
 });
+
+const materialStorage = multer.diskStorage({
+  destination(req, file, cb) {
+    try {
+      const dir = path.join(uploadRoot, 'tmp');
+      ensureDir(dir);
+      cb(null, dir);
+    } catch (error) {
+      cb(error);
+    }
+  },
+  filename(req, file, cb) {
+    const ext = path.extname(file.originalname || '').slice(0, 12);
+    cb(null, `${Date.now()}-${crypto.randomBytes(10).toString('hex')}${ext}`);
+  }
+});
+
+const materialFilter = (req, file, cb) => {
+  const allowed = [
+    'application/pdf',
+    'image/png',
+    'image/jpeg',
+    'image/webp',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.ms-powerpoint',
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    'text/plain'
+  ];
+  if (allowed.includes(file.mimetype)) return cb(null, true);
+  return cb(new ApiError(400, 'Unsupported file type. Upload PDF, image, Word, PowerPoint or text files.', 'INVALID_FILE_TYPE'));
+};
 
 export const imageUpload = multer({
   storage: multer.memoryStorage(),
@@ -64,21 +97,7 @@ export const chatUpload = multer({
 });
 
 export const materialUpload = multer({
-  storage: multer.memoryStorage(),
-  fileFilter: (req, file, cb) => {
-    const allowed = [
-      'application/pdf',
-      'image/png',
-      'image/jpeg',
-      'image/webp',
-      'application/msword',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'application/vnd.ms-powerpoint',
-      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-      'text/plain'
-    ];
-    if (allowed.includes(file.mimetype)) return cb(null, true);
-    return cb(new ApiError(400, 'Unsupported file type. Upload PDF, image, Word, PowerPoint or text files.', 'INVALID_FILE_TYPE'));
-  },
-  limits: { fileSize: env.MAX_UPLOAD_MB * 1024 * 1024 }
+  storage: materialStorage,
+  fileFilter: materialFilter,
+  limits: { files: 1 }
 });

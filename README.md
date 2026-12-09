@@ -232,7 +232,7 @@ Copy `backend/.env.example` to `backend/.env`. Never commit real secrets.
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` | SMTP server settings | — / `587` / `false` |
 | `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` | SMTP credentials and sender | — |
 | `UPLOAD_DIR` | Upload directory for local fallback | `uploads` |
-| `MAX_UPLOAD_MB` | Max size per material upload (file count is unlimited) | `50` |
+| `MAX_UPLOAD_MB` | Per-file material size cap (`0` = unlimited; file count always unlimited) | `0` |
 | `AI_RATE_LIMIT_PER_HOUR` | Per-user AI request limit | `40` |
 
 Generate a strong secret:
@@ -341,31 +341,49 @@ The app is a **stateful, long-running Express server** (JWT sessions, MongoDB/Gr
 
 ### Render (recommended, all-in-one)
 
+This repository **is** the app root (`backend/`, `frontend/` and the root `package.json` live here), so Render serves the API and the PWA from one origin.
+
 1. Create a **Web Service** from this repository.
-2. **Root directory:** `website`
+2. **Root directory:** leave blank (repository root).
 3. **Build command:** `npm install`
 4. **Start command:** `npm start`
-5. Add environment variables from the table above:
+5. **Health check path:** `/api/health`
+6. Add environment variables from the table above:
    - `NODE_ENV=production`
    - `MONGODB_URI` (Atlas)
    - `CLIENT_URL=https://your-app.onrender.com`
    - a strong `JWT_ACCESS_SECRET`
    - `GEMINI_API_KEY`, and SMTP values if using email
-6. Deploy and open the service URL. Health check: `/api/health`.
+7. Deploy and open the service URL. Health check: `/api/health`.
 
+> `katex` is a production dependency, so `npm install` installs the math renderer at the repo root (`node_modules/katex`); the server serves it from `/vendor/katex`.
+>
 > GridFS stores uploads in MongoDB, so no separate persistent disk is required. If you prefer local-disk uploads, attach a persistent disk and set `UPLOAD_DIR`.
 
-### Vercel
+### Vercel (frontend only)
 
 Vercel is a good fit for the **static frontend** but not a drop-in host for this backend, because the API needs a persistent Node process and long-lived MongoDB connections.
 
-- **Option A (recommended):** deploy the full app on Render (above) and use one URL.
-- **Option B:** deploy the frontend to Vercel as static files and the backend to Render, then:
-  - set the backend `CLIENT_URL` to the Vercel URL,
-  - point frontend API calls at the backend origin,
-  - enable cross-site cookies (`SameSite=None; Secure`) and CORS for that origin.
+**Option A (recommended):** deploy the full app on Render (above) and use one URL. Nothing else to configure.
 
-If you split origins, test login, refresh, uploads and the service worker carefully.
+**Option B: split frontend (Vercel) + backend (Render).** The frontend calls the API with relative `/api/*` paths and uses a refresh cookie, so the browser must see **one origin**. Use a Vercel rewrite to proxy `/api/*` to Render instead of calling Render directly:
+
+1. In Vercel, import the repository and set **Root Directory** to `frontend`.
+2. Framework preset: **Other**. Build command: none. Output directory: leave default (static).
+3. Add `frontend/vercel.json`:
+
+   ```json
+   {
+     "rewrites": [
+       { "source": "/api/:path*", "destination": "https://YOUR-BACKEND.onrender.com/api/:path*" }
+     ]
+   }
+   ```
+
+4. On Render, set `CLIENT_URL=https://YOUR-FRONTEND.vercel.app`.
+5. Deploy and test login, token refresh, uploads and the service worker.
+
+> The `/api` rewrite keeps requests same-origin from the browser's point of view, so the `SameSite=Lax` refresh cookie keeps working. Calling the Render URL directly would break the cookie and require `SameSite=None; Secure` plus extra CORS work — the rewrite avoids that.
 
 ### Production checklist
 

@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { Readable } from 'node:stream';
 import mongoose from 'mongoose';
 
@@ -9,6 +10,29 @@ export const uploadBuffer = ({ buffer, filename, mime, metadata = {} }) =>
     stream.on('error', reject);
     stream.on('finish', () => resolve(stream.id));
     stream.end(buffer);
+  });
+
+// Stream a file from disk into GridFS so large uploads never sit fully in memory.
+export const uploadFromPath = ({ filePath, filename, mime, metadata = {} }) =>
+  new Promise((resolve, reject) => {
+    const upload = bucket().openUploadStream(filename, { metadata: { ...metadata, mime } });
+    const source = fs.createReadStream(filePath);
+    let settled = false;
+    const fail = (error) => {
+      if (settled) return;
+      settled = true;
+      source.destroy();
+      upload.destroy(error);
+      reject(error);
+    };
+    source.on('error', fail);
+    upload.on('error', fail);
+    upload.on('finish', () => {
+      if (settled) return;
+      settled = true;
+      resolve(upload.id);
+    });
+    source.pipe(upload);
   });
 
 export const openDownloadStream = (fileId) => bucket().openDownloadStream(new mongoose.Types.ObjectId(fileId));

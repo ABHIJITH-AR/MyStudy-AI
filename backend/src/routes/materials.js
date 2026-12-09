@@ -1,11 +1,12 @@
 import express from 'express';
+import fs from 'node:fs';
 import mongoose from 'mongoose';
 import { z } from 'zod';
 import { extractPdfText } from '../services/syllabusPdf.js';
 import { StudyMaterial } from '../models/StudyMaterial.js';
 import { requireAuth } from '../middleware/auth.js';
-import { materialUpload } from '../middleware/upload.js';
-import { uploadBuffer, deleteFile, pipeFile, readBuffer } from '../services/storage.js';
+import { materialUpload, removeFileQuietly } from '../middleware/upload.js';
+import { uploadFromPath, deleteFile, pipeFile, readBuffer } from '../services/storage.js';
 import { logActivity } from '../services/activity.js';
 import { ApiError, asyncHandler } from '../utils/http.js';
 import { escapeRegex } from '../utils/helpers.js';
@@ -53,56 +54,62 @@ router.post(
   asyncHandler(async (req, res) => {
     if (!req.file) throw new ApiError(400, 'Choose a file to upload.', 'VALIDATION_ERROR');
 
-    const parsed = metaSchema.safeParse({
-      name: req.body?.name || req.file.originalname,
-      description: req.body?.description || '',
-      subjectId: req.body?.subjectId || null,
-      subjectName: req.body?.subjectName || '',
-      moduleName: req.body?.moduleName || ''
-    });
-    if (!parsed.success) {
-      throw new ApiError(400, 'Please check the material details.', 'VALIDATION_ERROR', parsed.error.issues.map((issue) => ({
-        path: issue.path.join('.'),
-        message: issue.message
-      })));
-    }
-
-    let extractedText = '';
-    let extractionStatus = 'none';
-    if (req.file.mimetype === 'application/pdf') {
-      try {
-        const result = await extractPdfText(req.file.buffer);
-        extractedText = String(result.text || '').slice(0, 500000);
-        extractionStatus = extractedText ? 'done' : 'failed';
-      } catch {
-        extractionStatus = 'failed';
+    try {
+      const parsed = metaSchema.safeParse({
+        name: req.body?.name || req.file.originalname,
+        description: req.body?.description || '',
+        subjectId: req.body?.subjectId || null,
+        subjectName: req.body?.subjectName || '',
+        moduleName: req.body?.moduleName || ''
+      });
+      if (!parsed.success) {
+        throw new ApiError(400, 'Please check the material details.', 'VALIDATION_ERROR', parsed.error.issues.map((issue) => ({
+          path: issue.path.join('.'),
+          message: issue.message
+        })));
       }
+
+      let extractedText = '';
+      let extractionStatus = 'none';
+      const EXTRACT_LIMIT = 50 * 1024 * 1024;
+      if (req.file.mimetype === 'application/pdf' && req.file.size <= EXTRACT_LIMIT) {
+        try {
+          const buffer = await fs.promises.readFile(req.file.path);
+          const result = await extractPdfText(buffer);
+          extractedText = String(result.text || '').slice(0, 500000);
+          extractionStatus = extractedText ? 'done' : 'failed';
+        } catch {
+          extractionStatus = 'failed';
+        }
+      }
+
+      const fileId = await uploadFromPath({
+        filePath: req.file.path,
+        filename: req.file.originalname,
+        mime: req.file.mimetype,
+        metadata: { userId: String(req.user._id), module: 'material' }
+      });
+
+      const material = await StudyMaterial.create({
+        userId: req.user._id,
+        subjectId: parsed.data.subjectId && mongoose.isValidObjectId(parsed.data.subjectId) ? parsed.data.subjectId : null,
+        subjectName: parsed.data.subjectName,
+        moduleName: parsed.data.moduleName,
+        name: parsed.data.name,
+        description: parsed.data.description,
+        kind: kindOf(req.file.mimetype),
+        file: { fileId, fileName: req.file.originalname, mime: req.file.mimetype, size: req.file.size },
+        extractedText,
+        extractionStatus
+      });
+
+      await logActivity(req.user._id, 'material', `Uploaded study material "${material.name}".`);
+      const safe = material.toObject();
+      delete safe.extractedText;
+      res.status(201).json({ material: safe });
+    } finally {
+      await removeFileQuietly(req.file.path);
     }
-
-    const fileId = await uploadBuffer({
-      buffer: req.file.buffer,
-      filename: req.file.originalname,
-      mime: req.file.mimetype,
-      metadata: { userId: String(req.user._id), module: 'material' }
-    });
-
-    const material = await StudyMaterial.create({
-      userId: req.user._id,
-      subjectId: parsed.data.subjectId && mongoose.isValidObjectId(parsed.data.subjectId) ? parsed.data.subjectId : null,
-      subjectName: parsed.data.subjectName,
-      moduleName: parsed.data.moduleName,
-      name: parsed.data.name,
-      description: parsed.data.description,
-      kind: kindOf(req.file.mimetype),
-      file: { fileId, fileName: req.file.originalname, mime: req.file.mimetype, size: req.file.size },
-      extractedText,
-      extractionStatus
-    });
-
-    await logActivity(req.user._id, 'material', `Uploaded study material "${material.name}".`);
-    const safe = material.toObject();
-    delete safe.extractedText;
-    res.status(201).json({ material: safe });
   })
 );
 
@@ -161,6 +168,9 @@ router.post(
     const material = await StudyMaterial.findOne({ _id: req.params.id, userId: req.user._id });
     if (!material) throw new ApiError(404, 'Material not found.', 'NOT_FOUND');
     if (material.file.mime !== 'application/pdf') throw new ApiError(400, 'Text extraction is available for PDFs only.', 'INVALID_FILE_TYPE');
+    if (material.file.size > 100 * 1024 * 1024) {
+      throw new ApiError(400, 'This PDF is too large for text extraction (100 MB limit).', 'FILE_TOO_LARGE');
+    }
     try {
       const buffer = await readBuffer(material.file.fileId);
       const result = await extractPdfText(buffer);

@@ -1,4 +1,4 @@
-const CACHE = 'msai-static-v4';
+const CACHE = 'msai-static-v5';
 const CORE = [
   '/',
   '/index.html',
