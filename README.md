@@ -51,6 +51,7 @@ It is **not tied to any single university, board or exam**. Subjects, modules an
 ### AI learning
 - **AI Tutor Chat** — ChatGPT-style conversation history with streaming-style answers, code blocks and proper **LaTeX / KaTeX** rendering (matrices, derivations, equations).
 - **PDF & image chat** — attach a PDF or image (up to 8 MB) and ask questions about its content; PDFs are text-extracted server-side and images are sent inline to Gemini.
+- **Matrix-friendly math** — LaTeX like `\begin{bmatrix}...\end{bmatrix}` renders with brackets, and plain `[1 2; 3 4]` (or `[[1,2],[3,4]]`) is auto-converted to a proper matrix.
 - **Answer Evaluator** — submit an answer and receive structured, exam-style feedback.
 - **Question Paper Generator** — generate practice papers by subject and difficulty.
 - **Math Solver** — step-by-step solutions with rendered notation.

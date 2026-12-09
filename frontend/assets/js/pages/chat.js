@@ -42,6 +42,43 @@ const mathToHtml = (tex, displayMode) => {
   return `<code class="math-fallback">${escapeHtml(tex)}</code>`;
 };
 
+// Plain-text matrix shorthand -> LaTeX with square brackets.
+// Supports: [1 2; 3 4]  |  [1, 2; 3, 4]  |  [[1,2],[3,4]]
+const MATRIX_ENV_RE = /\\begin\{(matrix|pmatrix|bmatrix|Bmatrix|vmatrix|Vmatrix|aligned|array|cases)\}[\s\S]*?\\end\{\1\}/g;
+const looksLikeMatrixCell = (cell) => Boolean(cell) && /^[0-9A-Za-z+\-*/^_().,\s\\{}=|<>!]+$/.test(cell);
+
+const toBmatrix = (rows) => {
+  if (!rows || rows.length < 2) return '';
+  const width = rows[0].length;
+  if (width < 2 || rows.some((row) => row.length !== width)) return '';
+  if (rows.some((row) => row.some((cell) => !looksLikeMatrixCell(cell)))) return '';
+  return `\\begin{bmatrix} ${rows.map((row) => row.join(' & ')).join(' \\\\ ')} \\end{bmatrix}`;
+};
+
+const plainMatrixToTex = (line) => {
+  const trimmed = line.trim();
+
+  // [[1, 2], [3, 4]]
+  let match = trimmed.match(/^\[\s*((?:\[[^[\]]+\]\s*,?\s*)+)\]$/);
+  if (match) {
+    const rows = [...match[1].matchAll(/\[([^[\]]+)\]/g)].map((row) => row[1].split(',').map((cell) => cell.trim()));
+    const tex = toBmatrix(rows);
+    if (tex) return tex;
+  }
+
+  // [1 2; 3 4] or [1, 2; 3, 4]
+  match = trimmed.match(/^\[\s*([^[\]]+?;[^[\]]+?)\s*\]$/);
+  if (match) {
+    const rows = match[1]
+      .split(';')
+      .map((row) => (row.includes(',') ? row.split(',').map((cell) => cell.trim()) : row.trim().split(/\s+/)));
+    const tex = toBmatrix(rows);
+    if (tex) return tex;
+  }
+
+  return '';
+};
+
 // Render markdown while protecting LaTeX so matrices and equations become real KaTeX.
 const renderRich = (text = '') => {
   const maths = [];
@@ -51,10 +88,29 @@ const renderRich = (text = '') => {
   };
 
   let source = String(text).replace(/\r/g, '');
+
+  // Convert plain bracket matrices outside fenced code blocks.
+  source = source
+    .split(/(```[\s\S]*?```)/g)
+    .map((part) => {
+      if (part.startsWith('```')) return part;
+      return part
+        .split('\n')
+        .map((line) => {
+          const tex = plainMatrixToTex(line);
+          return tex ? `$$${tex}$$` : line;
+        })
+        .join('\n');
+    })
+    .join('');
+
   source = source.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) => stash(tex, true));
   source = source.replace(/\\\[([\s\S]+?)\\\]/g, (_, tex) => stash(tex, true));
   source = source.replace(/\\\(([\s\S]+?)\\\)/g, (_, tex) => stash(tex, false));
   source = source.replace(/(?<!\\)\$([^$\n]+?)\$/g, (_, tex) => stash(tex, false));
+
+  // Bare LaTeX environments (e.g. \begin{bmatrix}...\end{bmatrix} without $$) also render.
+  source = source.replace(MATRIX_ENV_RE, (tex) => stash(tex, true));
 
   return markdown(source).replace(/@@math(\d+)@@/g, (_, index) => {
     const item = maths[Number(index)];
