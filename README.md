@@ -366,7 +366,7 @@ Vercel is a good fit for the **static frontend** but not a drop-in host for this
 
 **Option A (recommended):** deploy the full app on Render (above) and use one URL. Nothing else to configure.
 
-**Option B: split frontend (Vercel) + backend (Render).** The frontend calls the API with relative `/api/*` paths and uses a refresh cookie, so the browser must see **one origin**. Use a Vercel rewrite to proxy `/api/*` to Render instead of calling Render directly:
+**Option B: split frontend (Vercel) + backend (Render).** The frontend calls the API with relative `/api/*` paths and loads KaTeX from `/vendor/katex/*`, so the browser must see **one origin**. Use Vercel rewrites to proxy both to Render instead of calling Render directly:
 
 1. In Vercel, import the repository and set **Root Directory** to `frontend`.
 2. Framework preset: **Other**. Build command: none. Output directory: leave default (static).
@@ -375,7 +375,8 @@ Vercel is a good fit for the **static frontend** but not a drop-in host for this
    ```json
    {
      "rewrites": [
-       { "source": "/api/:path*", "destination": "https://YOUR-BACKEND.onrender.com/api/:path*" }
+       { "source": "/api/:path*", "destination": "https://YOUR-BACKEND.onrender.com/api/:path*" },
+       { "source": "/vendor/katex/:path*", "destination": "https://YOUR-BACKEND.onrender.com/vendor/katex/:path*" }
      ]
    }
    ```
