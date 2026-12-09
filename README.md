@@ -272,22 +272,6 @@ All endpoints are under `/api` and (except `/api/health`, `/api/auth/*` and `/ap
 | Practice | `/api/quizzes`, `/api/flashcards`, `/api/question-bank`, `/api/pyq`, `/api/revision` |
 | Utility | `/api/search`, `/api/notifications`, `/api/backups`, `/api/contact` |
 
-Health check example:
-
-```bash
-curl http://localhost:5000/api/health
-```
-
-```json
-{
-  "status": "ok",
-  "db": "connected",
-  "aiConfigured": true,
-  "mailConfigured": true,
-  "timestamp": "2026-01-01T00:00:00.000Z"
-}
-```
-
 ---
 
 ## Data model
