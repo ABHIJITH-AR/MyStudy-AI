@@ -1,8 +1,24 @@
 import { applyTheme, savedTheme, resolveTheme, brandMark } from '../layout.js';
+import { getCachedUser } from '../api.js';
 import { qs } from '../ui.js';
 
 applyTheme(savedTheme());
 qs('[data-year]').textContent = new Date().getFullYear();
+
+// Personalise the hero for a signed-in visitor without affecting anonymous guests.
+const cachedUser = getCachedUser();
+const firstName = cachedUser?.name ? String(cachedUser.name).trim().split(/\s+/)[0] : '';
+const heroEyebrow = qs('.hero-eyebrow');
+if (firstName && heroEyebrow) {
+  heroEyebrow.textContent = `✨ Welcome back, ${firstName}`;
+  const primary = qs('.hero-cta .btn:not(.ghost)');
+  if (primary) {
+    primary.textContent = 'Continue to dashboard';
+    primary.setAttribute('href', '/app/dashboard.html');
+  }
+  const secondary = qs('.hero-cta .btn.ghost');
+  if (secondary) secondary.remove();
+}
 
 const setupThemeToggle = () => {
   if (qs('[data-theme-toggle]')) return;
