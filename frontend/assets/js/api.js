@@ -67,7 +67,7 @@ const refreshToken = async () => {
   return refreshing;
 };
 
-export const request = async (path, { method = 'GET', body, headers = {}, raw = false, retry = true } = {}) => {
+export const request = async (path, { method = 'GET', body, headers = {}, raw = false, retry = true, timeout = 0 } = {}) => {
   const finalHeaders = { ...headers };
   const token = getToken();
   if (token) finalHeaders.Authorization = `Bearer ${token}`;
@@ -78,11 +78,25 @@ export const request = async (path, { method = 'GET', body, headers = {}, raw = 
     payload = JSON.stringify(body);
   }
 
+  const controller = timeout > 0 ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeout) : null;
+
   let response;
   try {
-    response = await fetch(path, { method, headers: finalHeaders, body: payload, credentials: 'include' });
-  } catch {
+    response = await fetch(path, {
+      method,
+      headers: finalHeaders,
+      body: payload,
+      credentials: 'include',
+      signal: controller?.signal
+    });
+  } catch (error) {
+    if (error?.name === 'AbortError') {
+      throw new ApiError('Request timed out. Please try again.', 0, 'TIMEOUT');
+    }
     throw new ApiError('Network error. Check your connection and try again.', 0, 'NETWORK_ERROR');
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 
   if (response.status === 401 && retry && !path.includes('/auth/refresh') && !path.includes('/auth/login')) {
@@ -114,12 +128,12 @@ export const request = async (path, { method = 'GET', body, headers = {}, raw = 
 };
 
 export const api = {
-  get: (path) => request(path),
-  post: (path, body) => request(path, { method: 'POST', body }),
-  patch: (path, body) => request(path, { method: 'PATCH', body }),
-  put: (path, body) => request(path, { method: 'PUT', body }),
-  del: (path, body) => request(path, { method: 'DELETE', body }),
-  upload: (path, formData) => request(path, { method: 'POST', body: formData }),
+  get: (path, options = {}) => request(path, options),
+  post: (path, body, options = {}) => request(path, { method: 'POST', body, ...options }),
+  patch: (path, body, options = {}) => request(path, { method: 'PATCH', body, ...options }),
+  put: (path, body, options = {}) => request(path, { method: 'PUT', body, ...options }),
+  del: (path, body, options = {}) => request(path, { method: 'DELETE', body, ...options }),
+  upload: (path, formData, options = {}) => request(path, { method: 'POST', body: formData, ...options }),
   raw: (path, options = {}) => request(path, { ...options, raw: true })
 };
 

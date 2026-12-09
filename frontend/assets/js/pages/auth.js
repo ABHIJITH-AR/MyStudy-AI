@@ -289,7 +289,7 @@ const renderForgot = () => {
     if (!email) return showError('Enter your email address.');
     setBusy(button, true, 'Sending…');
     try {
-      const result = await api.post('/api/auth/forgot-password', { email });
+      const result = await api.post('/api/auth/forgot-password', { email }, { timeout: 20000 });
       setBusy(button, false);
       if (result.devResetUrl) {
         root.innerHTML = visual + panel(`

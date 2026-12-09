@@ -78,6 +78,25 @@ const cookieOptions = (expires) => ({
 
 const clearRefreshCookie = (res) => res.clearCookie('msai_rt', { path: '/api/auth' });
 
+const resolveClientUrl = (req) => {
+  const configured = String(env.CLIENT_URL || '').replace(/\/+$/, '');
+  const isLocalDefault = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(configured);
+  if (configured && !isLocalDefault) return configured;
+
+  const origin = String(req.headers.origin || '').trim();
+  if (/^https?:\/\//i.test(origin)) return origin.replace(/\/+$/, '');
+
+  const forwardedProto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https')
+    .split(',')[0]
+    .trim();
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '')
+    .split(',')[0]
+    .trim();
+  if (host) return `${forwardedProto}://${host}`.replace(/\/+$/, '');
+
+  return configured || 'http://localhost:5000';
+};
+
 const createSession = async (req, userId, rememberMe) => {
   const rawToken = randomToken(48);
   const expiresAt = refreshExpiryDate(rememberMe);
@@ -131,7 +150,7 @@ router.post(
         verificationTokenHash: sha256(rawToken),
         verificationExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000)
       });
-      const link = `${env.CLIENT_URL}/verify-email.html?token=${rawToken}`;
+      const link = `${resolveClientUrl(req)}/verify-email.html?token=${rawToken}`;
       let mailSent = true;
       try {
         const result = await sendVerificationEmail(email, name, link);
@@ -271,6 +290,9 @@ router.post(
   '/resend-verification',
   validate(emailSchema),
   asyncHandler(async (req, res) => {
+    if (!mailConfigured && env.isProd) {
+      throw new ApiError(503, 'Email service is not configured. Please contact support.', 'MAIL_NOT_CONFIGURED');
+    }
     const user = await User.findOne({ email: req.body.email });
     const genericResponse = {
       message: 'If the account exists and is not verified, a verification email has been sent.'
@@ -283,17 +305,27 @@ router.post(
     user.verificationExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
     await user.save();
 
-    const link = `${env.CLIENT_URL}/verify-email.html?token=${rawToken}`;
+    const link = `${resolveClientUrl(req)}/verify-email.html?token=${rawToken}`;
     try {
       const result = await sendVerificationEmail(user.email, user.name, link);
-      if (!result.sent && !env.isProd) {
-        // eslint-disable-next-line no-console
-        console.log(`[auth] SMTP not configured. Verification link: ${link}`);
-        return res.json({ ...genericResponse, devVerificationUrl: link });
+      if (!result.sent) {
+        if (!env.isProd) {
+          // eslint-disable-next-line no-console
+          console.log(`[auth] SMTP not configured. Verification link: ${link}`);
+          return res.json({ ...genericResponse, devVerificationUrl: link });
+        }
+        throw new ApiError(503, 'Email service is not configured. Please contact support.', 'MAIL_NOT_CONFIGURED');
       }
     } catch (error) {
+      if (error instanceof ApiError) throw error;
       // eslint-disable-next-line no-console
       console.error('[auth] Verification email failed:', error.message);
+      if (!env.isProd) {
+        // eslint-disable-next-line no-console
+        console.log(`[auth] Verification link (email failed): ${link}`);
+        return res.json({ ...genericResponse, devVerificationUrl: link });
+      }
+      throw new ApiError(503, 'Could not send the verification email. Please try again later.', 'MAIL_SEND_FAILED');
     }
     return res.json(genericResponse);
   })
@@ -303,6 +335,9 @@ router.post(
   '/forgot-password',
   validate(emailSchema),
   asyncHandler(async (req, res) => {
+    if (!mailConfigured && env.isProd) {
+      throw new ApiError(503, 'Email service is not configured. Please contact support.', 'MAIL_NOT_CONFIGURED');
+    }
     const user = await User.findOne({ email: req.body.email });
     const genericResponse = {
       message: 'If an account exists for that email, a password reset link has been sent.'
@@ -314,17 +349,27 @@ router.post(
     user.resetExpiresAt = new Date(Date.now() + 60 * 60 * 1000);
     await user.save();
 
-    const link = `${env.CLIENT_URL}/reset-password.html?token=${rawToken}`;
+    const link = `${resolveClientUrl(req)}/reset-password.html?token=${rawToken}`;
     try {
       const result = await sendPasswordResetEmail(user.email, user.name, link);
-      if (!result.sent && !env.isProd) {
-        // eslint-disable-next-line no-console
-        console.log(`[auth] SMTP not configured. Password reset link: ${link}`);
-        return res.json({ ...genericResponse, devResetUrl: link });
+      if (!result.sent) {
+        if (!env.isProd) {
+          // eslint-disable-next-line no-console
+          console.log(`[auth] SMTP not configured. Password reset link: ${link}`);
+          return res.json({ ...genericResponse, devResetUrl: link });
+        }
+        throw new ApiError(503, 'Email service is not configured. Please contact support.', 'MAIL_NOT_CONFIGURED');
       }
     } catch (error) {
+      if (error instanceof ApiError) throw error;
       // eslint-disable-next-line no-console
       console.error('[auth] Password reset email failed:', error.message);
+      if (!env.isProd) {
+        // eslint-disable-next-line no-console
+        console.log(`[auth] Password reset link (email failed): ${link}`);
+        return res.json({ ...genericResponse, devResetUrl: link });
+      }
+      throw new ApiError(503, 'Could not send the reset email. Please try again later.', 'MAIL_SEND_FAILED');
     }
     return res.json(genericResponse);
   })
