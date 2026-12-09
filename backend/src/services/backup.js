@@ -41,51 +41,96 @@ export const createBackupSnapshot = async (userId) => {
   return backup;
 };
 
+// Order matters: subjects first so the other collections can point at them.
+const COLLECTIONS = [
+  ['subjects', Subject],
+  ['tasks', Task],
+  ['questions', Question],
+  ['notes', Note]
+];
+
+const insertAll = async (batches) => {
+  for (const [Model, docs] of batches) {
+    if (docs.length > 0) await Model.insertMany(docs);
+  }
+};
+
 export const restoreBackupSnapshot = async (userId, backupId) => {
   const backup = await Backup.findOne({ _id: backupId, userId }).lean();
   if (!backup) throw new ApiError(404, 'Backup snapshot not found.', 'NOT_FOUND');
 
   const { subjects = [], notes = [], tasks = [], questions = [] } = backup.data || {};
-  const subjectIdMap = new Map();
-  const questionIdMap = new Map();
 
-  await Promise.all([
-    Note.deleteMany({ userId }),
-    Question.deleteMany({ userId }),
-    Task.deleteMany({ userId }),
-    Subject.deleteMany({ userId })
-  ]);
+  // Step 1: build and validate every document BEFORE touching the user's current data,
+  // so a bad or outdated snapshot can never leave the account half empty.
+  const subjectIdMap = new Map();
+  const remapSubject = (rest) => (rest.subjectId ? subjectIdMap.get(String(rest.subjectId)) || null : null);
 
   const subjectDocs = subjects.map((doc) => {
     const { originalId, rest } = stripDoc(doc);
     const created = new Subject({ ...rest, userId });
     subjectIdMap.set(originalId, created._id);
-    return created.toObject();
+    return created;
   });
-  if (subjectDocs.length > 0) await Subject.insertMany(subjectDocs);
-
   const taskDocs = tasks.map((doc) => {
     const { rest } = stripDoc(doc);
-    const subjectId = rest.subjectId ? subjectIdMap.get(String(rest.subjectId)) || null : null;
-    return { ...rest, userId, subjectId };
+    return new Task({ ...rest, userId, subjectId: remapSubject(rest) });
   });
-  if (taskDocs.length > 0) await Task.insertMany(taskDocs);
-
   const questionDocs = questions.map((doc) => {
-    const { originalId, rest } = stripDoc(doc);
-    const subjectId = rest.subjectId ? subjectIdMap.get(String(rest.subjectId)) || null : null;
-    const created = new Question({ ...rest, userId, subjectId });
-    questionIdMap.set(originalId, created._id);
-    return created.toObject();
+    const { rest } = stripDoc(doc);
+    return new Question({ ...rest, userId, subjectId: remapSubject(rest) });
   });
-  if (questionDocs.length > 0) await Question.insertMany(questionDocs);
-
   const noteDocs = notes.map((doc) => {
     const { rest } = stripDoc(doc);
-    const subjectId = rest.subjectId ? subjectIdMap.get(String(rest.subjectId)) || null : null;
-    return { ...rest, userId, subjectId, clientId: null };
+    return new Note({ ...rest, userId, subjectId: remapSubject(rest), clientId: null });
   });
-  if (noteDocs.length > 0) await Note.insertMany(noteDocs);
+
+  try {
+    await Promise.all([...subjectDocs, ...taskDocs, ...questionDocs, ...noteDocs].map((doc) => doc.validate()));
+  } catch (error) {
+    throw new ApiError(
+      422,
+      'This backup contains data that can no longer be restored. Your current data was not changed.',
+      'BACKUP_INVALID',
+      [{ message: error.message }]
+    );
+  }
+
+  const incoming = [
+    [Subject, subjectDocs.map((doc) => doc.toObject())],
+    [Task, taskDocs.map((doc) => doc.toObject())],
+    [Question, questionDocs.map((doc) => doc.toObject())],
+    [Note, noteDocs.map((doc) => doc.toObject())]
+  ];
+
+  // Step 2: keep what the user has now, so it can be put back if the restore fails part-way.
+  const previous = await Promise.all(COLLECTIONS.map(([, Model]) => Model.find({ userId }).lean()));
+  const outgoing = COLLECTIONS.map(([, Model], index) => [Model, previous[index]]);
+
+  const clearAll = () => Promise.all(COLLECTIONS.map(([, Model]) => Model.deleteMany({ userId })));
+
+  // Step 3: replace the data, rolling back on any failure.
+  try {
+    await clearAll();
+    await insertAll(incoming);
+  } catch (error) {
+    let rolledBack = true;
+    try {
+      await clearAll();
+      await insertAll(outgoing);
+    } catch (rollbackError) {
+      rolledBack = false;
+      console.error('[backup] Rollback after failed restore also failed:', rollbackError.message);
+    }
+    console.error('[backup] Restore failed:', error.message);
+    throw new ApiError(
+      500,
+      rolledBack
+        ? 'The restore failed, so your previous data was put back. Nothing was lost.'
+        : 'The restore failed and your previous data could not be fully put back. Please contact support before making changes.',
+      'BACKUP_RESTORE_FAILED'
+    );
+  }
 
   await User.updateOne(
     { _id: userId },
