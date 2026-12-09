@@ -1,7 +1,5 @@
 <h1 align="center">MyStudy AI</h1>
 
-![MyStudy AI preview](docs/preview.png)
-
 A study workspace for students. It combines an AI tutor with subjects and syllabus tracking, notes, study materials, quizzes, flashcards, question papers, viva practice, a planner and progress analytics. Subjects, modules and topics are user-defined. The interface and AI tutor support English and Malayalam.
 
 The Express backend serves both the API and the vanilla JavaScript frontend from one origin. AI keys stay on the server. The frontend is an installable PWA with an offline fallback.
