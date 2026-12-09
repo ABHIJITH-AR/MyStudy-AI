@@ -1,4 +1,12 @@
-# MyStudy AI
+<p align="center">
+  <img src="frontend/assets/icons/logo.jpeg" alt="MyStudy AI logo" width="110" />
+</p>
+
+<h1 align="center">MyStudy AI</h1>
+
+<p align="center">A study workspace for students.</p>
+
+![MyStudy AI preview](docs/preview.png)
 
 A study workspace for students. It combines an AI tutor with subjects and syllabus tracking, notes, study materials, quizzes, flashcards, question papers, viva practice, a planner and progress analytics. Subjects, modules and topics are user-defined. The interface and AI tutor support English and Malayalam.
 
