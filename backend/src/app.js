@@ -39,10 +39,10 @@ const katexDir = path.resolve(here, '../../node_modules/katex/dist');
 
 export const app = express();
 
-// Behind a reverse proxy, trust the first proxy hop so rate limiting uses real client IPs.
-if (env.isProd) app.set('trust proxy', 1);
-
 app.disable('x-powered-by');
+// Behind a reverse proxy, trust the proxy hop(s) so rate limiting uses real client IPs instead of
+// one shared proxy address. Defaults to 1 hop in production; see TRUST_PROXY in config/env.js.
+app.set('trust proxy', env.TRUST_PROXY);
 app.use(
   helmet({
     crossOriginResourcePolicy: { policy: 'cross-origin' },
