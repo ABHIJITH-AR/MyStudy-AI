@@ -7,10 +7,9 @@ qs('[data-year]').textContent = new Date().getFullYear();
 
 // Personalise the hero for a signed-in visitor without affecting anonymous guests.
 const cachedUser = getCachedUser();
-const firstName = cachedUser?.name ? String(cachedUser.name).trim().split(/\s+/)[0] : '';
 const heroEyebrow = qs('.hero-eyebrow');
-if (firstName && heroEyebrow) {
-  heroEyebrow.textContent = `✨ Welcome back, ${firstName}`;
+if (cachedUser && heroEyebrow) {
+  heroEyebrow.textContent = '✨ Welcome back';
   const primary = qs('.hero-cta .btn:not(.ghost)');
   if (primary) {
     primary.textContent = 'Continue to dashboard';
