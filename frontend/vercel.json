@@ -1,0 +1,9 @@
+{
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://mystudy-ai.onrender.com/api/:path*" },
+    { "source": "/vendor/katex/:path*", "destination": "https://mystudy-ai.onrender.com/vendor/katex/:path*" }
+  ],
+  "redirects": [
+    { "source": "/app", "destination": "/app/dashboard.html", "permanent": false }
+  ]
+}
