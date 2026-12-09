@@ -42,7 +42,6 @@ export const publicUser = (user) => ({
   emailVerified: user.emailVerified,
   theme: user.theme || 'dark',
   settings: user.settings || {},
-  appLock: { enabled: Boolean(user.appLock?.enabled), lockAfterMinutes: user.appLock?.lockAfterMinutes ?? 5 },
   backupSettings: user.backupSettings || {},
   createdAt: user.createdAt
 });

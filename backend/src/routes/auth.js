@@ -208,7 +208,7 @@ router.post(
     }
 
     const user = await User.findById(session.userId).select(
-      'name email phone educationLevel institution emailVerified theme settings appLock backupSettings createdAt'
+      'name email phone educationLevel institution emailVerified theme settings backupSettings createdAt'
     );
     if (!user) {
       await Session.deleteOne({ _id: session._id });

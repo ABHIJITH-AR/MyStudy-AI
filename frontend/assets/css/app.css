@@ -289,8 +289,7 @@ code, pre { font-family: 'Cascadia Code', Consolas, monospace; }
 [data-theme='light'] .btn.ghost,
 [data-theme='light'] .chip,
 [data-theme='light'] .user-chip,
-[data-theme='light'] .segmented,
-[data-theme='light'] .pin-pad button { background: rgba(19, 17, 38, 0.04); }
+[data-theme='light'] .segmented { background: rgba(19, 17, 38, 0.04); }
 [data-theme='light'] .icon-btn:hover,
 [data-theme='light'] .btn.ghost:hover,
 [data-theme='light'] .btn.subtle:hover { background: rgba(19, 17, 38, 0.08); }
@@ -808,24 +807,6 @@ code, pre { font-family: 'Cascadia Code', Consolas, monospace; }
 }
 .dropzone:hover, .dropzone.dragover { border-color: var(--purple); background: rgba(176, 38, 255, 0.06); color: var(--text); }
 .dropzone svg { width: 34px; height: 34px; margin-bottom: 10px; color: var(--purple); }
-
-/* app lock */
-.lock-screen {
-  position: fixed; inset: 0; z-index: 300;
-  background:
-    radial-gradient(600px 500px at 30% 20%, rgba(176, 38, 255, 0.3), transparent 60%),
-    radial-gradient(500px 400px at 80% 80%, rgba(32, 217, 255, 0.2), transparent 60%),
-    var(--bg);
-  display: flex; align-items: center; justify-content: center; padding: 20px;
-}
-.lock-card { max-width: 360px; width: 100%; text-align: center; }
-.lock-card .brand-mark { margin: 0 auto 18px; }
-.pin-dots { display: flex; gap: 12px; justify-content: center; margin: 22px 0; }
-.pin-dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--border-strong); transition: all 0.15s; }
-.pin-dot.filled { background: var(--grad); border-color: transparent; box-shadow: var(--glow-pink); }
-.pin-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 18px; }
-.pin-pad button { padding: 16px; font-size: 19px; font-weight: 600; border-radius: 13px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border); cursor: pointer; }
-.pin-pad button:active { background: var(--grad-soft); }
 
 /* search */
 .search-hero { max-width: 720px; margin: 0 auto 26px; }

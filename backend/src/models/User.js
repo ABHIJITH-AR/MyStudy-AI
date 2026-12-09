@@ -24,12 +24,6 @@ const userSchema = new mongoose.Schema(
         planner: { type: Boolean, default: true }
       }
     },
-    appLock: {
-      enabled: { type: Boolean, default: false },
-      pinHash: { type: String, default: null, select: false },
-      pinSalt: { type: String, default: null, select: false },
-      lockAfterMinutes: { type: Number, default: 5, min: 0, max: 120 }
-    },
     backupSettings: {
       autoSync: { type: Boolean, default: true },
       lastSyncedAt: { type: Date, default: null },
