@@ -92,7 +92,7 @@ export const request = async (path, { method = 'GET', body, headers = {}, raw = 
     } catch {
       clearSession();
       if (!location.pathname.includes('login') && !location.pathname.includes('register')) {
-        location.href = '/login.html';
+        location.replace('/login.html');
       }
       throw new ApiError('Your session expired. Please sign in again.', 401, 'AUTH_REQUIRED');
     }

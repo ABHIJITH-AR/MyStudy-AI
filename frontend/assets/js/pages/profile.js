@@ -132,7 +132,7 @@ const render = () => {
       try {
         const data = await api.del(`/api/users/sessions/${button.dataset.revoke}`);
         if (data.currentRevoked) {
-          location.href = '/login.html';
+          location.replace('/login.html');
           return;
         }
         toast('Session revoked.', 'success');

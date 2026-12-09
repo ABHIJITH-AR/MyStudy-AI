@@ -173,7 +173,7 @@ const userMenuModal = () => {
     const ok = await confirmDialog({ title: 'Sign out?', message: 'You will need to sign in again to access your study data.', confirmText: 'Sign out' });
     if (!ok) return;
     await logout();
-    location.href = '/login.html';
+    location.replace('/login.html');
   });
 };
 
@@ -183,7 +183,7 @@ export const mount = async ({ title = 'Dashboard', subtitle = '', actions = '' }
     user = await ensureSession();
   } catch {
     clearSession();
-    location.href = '/login.html';
+    location.replace('/login.html');
     return new Promise(() => {});
   }
   currentUser = user;

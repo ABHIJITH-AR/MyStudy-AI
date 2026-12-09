@@ -8,7 +8,7 @@ const page = document.body.dataset.auth;
 const root = qs('#auth-root');
 
 if (hasSession() && ['login', 'register', 'forgot-password'].includes(page)) {
-  location.href = '/app/dashboard.html';
+  location.replace('/app/dashboard.html');
 }
 
 const visual = `
@@ -111,7 +111,7 @@ const renderLogin = async () => {
     try {
       const data = await api.post('/api/auth/login', { email, password, rememberMe });
       setSession(data.accessToken, data.user);
-      location.href = '/app/dashboard.html';
+      location.replace('/app/dashboard.html');
     } catch (error) {
       setBusy(button, false);
       showError(error.message || 'Could not sign in.');
@@ -259,7 +259,7 @@ const renderRegister = async () => {
       }
       setSession(data.accessToken, data.user);
       toast('Account created. Welcome to MyStudy AI!', 'success');
-      location.href = '/app/dashboard.html';
+      location.replace('/app/dashboard.html');
     } catch (error) {
       setBusy(button, false);
       showError(error.message || 'Could not create your account.');
