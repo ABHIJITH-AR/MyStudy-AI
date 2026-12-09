@@ -1,0 +1,23 @@
+{
+  "name": "mystudy-ai",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "MyStudy AI - AI-powered study platform",
+  "workspaces": [
+    "backend"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w backend",
+    "start": "npm run start -w backend",
+    "seed": "npm run seed -w backend",
+    "test": "npm run test -w backend",
+    "lint": "eslint backend frontend"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "eslint": "^9.17.0",
+    "eslint-plugin-react-hooks": "^5.1.0",
+    "globals": "^15.14.0"
+  }
+}

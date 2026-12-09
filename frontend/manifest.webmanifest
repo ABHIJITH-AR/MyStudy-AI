@@ -1,0 +1,19 @@
+{
+  "name": "MyStudy AI",
+  "short_name": "MyStudy AI",
+  "description": "AI-powered study workspace for notes, quizzes, flashcards, planners and exam prep.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#080719",
+  "theme_color": "#080719",
+  "orientation": "portrait-primary",
+  "icons": [
+    { "src": "/assets/icons/logo.jpeg", "sizes": "1536x1024", "type": "image/jpeg", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Dashboard", "url": "/app/dashboard.html" },
+    { "name": "AI Chat", "url": "/app/chat.html" },
+    { "name": "Planner", "url": "/app/planner.html" }
+  ]
+}
