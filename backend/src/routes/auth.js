@@ -16,7 +16,9 @@ import { logActivity } from '../services/activity.js';
 
 const router = express.Router();
 
-router.use(authLimiter);
+// Only the routes that can be brute-forced or used to send email are rate limited.
+// /me and /refresh run on every page load, so limiting them locks out shared networks
+// (for example a whole college on one IP).
 
 const passwordRule = z
   .string()
@@ -128,6 +130,7 @@ router.get(
 
 router.post(
   '/register',
+  authLimiter,
   validate(registerSchema),
   asyncHandler(async (req, res) => {
     const { name, email, phone, educationLevel, institution, password } = req.body;
@@ -194,6 +197,7 @@ router.post(
 
 router.post(
   '/login',
+  authLimiter,
   validate(loginSchema),
   asyncHandler(async (req, res) => {
     const { email, password, rememberMe } = req.body;
@@ -264,6 +268,7 @@ router.post(
 
 router.post(
   '/verify-email',
+  authLimiter,
   validate(tokenSchema),
   asyncHandler(async (req, res) => {
     const tokenHash = sha256(req.body.token);
@@ -288,6 +293,7 @@ router.post(
 
 router.post(
   '/resend-verification',
+  authLimiter,
   validate(emailSchema),
   asyncHandler(async (req, res) => {
     if (!mailConfigured && env.isProd) {
@@ -333,6 +339,7 @@ router.post(
 
 router.post(
   '/forgot-password',
+  authLimiter,
   validate(emailSchema),
   asyncHandler(async (req, res) => {
     if (!mailConfigured && env.isProd) {
@@ -377,6 +384,7 @@ router.post(
 
 router.post(
   '/reset-password',
+  authLimiter,
   validate(resetSchema),
   asyncHandler(async (req, res) => {
     const tokenHash = sha256(req.body.token);

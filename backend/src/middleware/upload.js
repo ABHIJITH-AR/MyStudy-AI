@@ -68,6 +68,15 @@ const materialFilter = (req, file, cb) => {
   return cb(new ApiError(400, 'Unsupported file type. Upload PDF, image, Word, PowerPoint or text files.', 'INVALID_FILE_TYPE'));
 };
 
+// PDF upload kept in memory so the route can hand it to GridFS (see services/storage.js).
+// Unlike pdfUpload this does not depend on the server's local disk surviving restarts.
+// Question papers are small, so a fixed 50 MB cap applies (MAX_UPLOAD_MB defaults to 0 = unlimited).
+export const pdfMemoryUpload = multer({
+  storage: multer.memoryStorage(),
+  fileFilter: pdfFilter,
+  limits: { fileSize: 50 * 1024 * 1024, files: 1 }
+});
+
 export const imageUpload = multer({
   storage: multer.memoryStorage(),
   fileFilter: (req, file, cb) => {
