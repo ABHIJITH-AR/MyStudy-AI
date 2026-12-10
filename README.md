@@ -11,7 +11,7 @@ The Express backend serves both the API and the vanilla JavaScript frontend from
 ## Structure
 
 ```
-website/
+MyStudy-AI/
 ├─ backend/
 │  ├─ src/
 │  │  ├─ index.js            server entry: connect DB, start listening
