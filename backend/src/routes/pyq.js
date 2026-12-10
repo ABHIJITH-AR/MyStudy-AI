@@ -4,7 +4,8 @@ import mongoose from 'mongoose';
 import { z } from 'zod';
 import { PyqPaper } from '../models/PyqPaper.js';
 import { requireAuth } from '../middleware/auth.js';
-import { pdfUpload, removeFileQuietly } from '../middleware/upload.js';
+import { pdfMemoryUpload, removeFileQuietly } from '../middleware/upload.js';
+import { uploadBuffer, deleteFile, pipeFile } from '../services/storage.js';
 import { ApiError, asyncHandler } from '../utils/http.js';
 import { escapeRegex } from '../utils/helpers.js';
 import { logActivity } from '../services/activity.js';
@@ -30,14 +31,18 @@ router.get(
       const regex = new RegExp(escapeRegex(req.query.q), 'i');
       filter.$or = [{ subjectName: regex }, { examName: regex }, { year: regex }];
     }
-    const papers = await PyqPaper.find(filter).sort({ year: -1, createdAt: -1 }).lean();
+    // Never send server filesystem paths (legacy papers) to the browser.
+    const papers = await PyqPaper.find(filter)
+      .select('-file.path -file.storedName')
+      .sort({ year: -1, createdAt: -1 })
+      .lean();
     res.json({ papers });
   })
 );
 
 router.post(
   '/',
-  pdfUpload.single('file'),
+  pdfMemoryUpload.single('file'),
   asyncHandler(async (req, res) => {
     if (!req.file) throw new ApiError(400, 'Upload a PDF question paper.', 'VALIDATION_ERROR');
 
@@ -50,7 +55,6 @@ router.post(
     });
 
     if (!parsed.success) {
-      await removeFileQuietly(req.file.path);
       throw new ApiError(400, 'Please check the paper details.', 'VALIDATION_ERROR', parsed.error.issues.map((issue) => ({
         path: issue.path.join('.'),
         message: issue.message
@@ -62,21 +66,34 @@ router.post(
       subjectId = parsed.data.subjectId;
     }
 
-    const paper = await PyqPaper.create({
-      userId: req.user._id,
-      subjectId,
-      subjectName: parsed.data.subjectName,
-      semester: parsed.data.semester,
-      year: parsed.data.year,
-      examName: parsed.data.examName,
-      file: {
-        fileName: req.file.originalname,
-        storedName: req.file.filename,
-        path: req.file.path,
-        size: req.file.size,
-        mime: req.file.mimetype
-      }
+    const fileId = await uploadBuffer({
+      buffer: req.file.buffer,
+      filename: req.file.originalname,
+      mime: req.file.mimetype,
+      metadata: { userId: String(req.user._id), module: 'pyq' }
     });
+
+    let paper;
+    try {
+      paper = await PyqPaper.create({
+        userId: req.user._id,
+        subjectId,
+        subjectName: parsed.data.subjectName,
+        semester: parsed.data.semester,
+        year: parsed.data.year,
+        examName: parsed.data.examName,
+        file: {
+          fileId,
+          fileName: req.file.originalname,
+          size: req.file.size,
+          mime: req.file.mimetype
+        }
+      });
+    } catch (error) {
+      // Do not leave an orphaned file behind if the record could not be saved.
+      await deleteFile(fileId);
+      throw error;
+    }
 
     await logActivity(req.user._id, 'pyq', `Uploaded a previous year paper for ${paper.subjectName} (${paper.year}).`);
     res.status(201).json({ paper });
@@ -89,10 +106,18 @@ router.get(
     if (!mongoose.isValidObjectId(req.params.id)) throw new ApiError(404, 'Paper not found.', 'NOT_FOUND');
     const paper = await PyqPaper.findOne({ _id: req.params.id, userId: req.user._id });
     if (!paper) throw new ApiError(404, 'Paper not found.', 'NOT_FOUND');
+    const fileName = paper.file?.fileName || 'question-paper.pdf';
+
+    if (paper.file?.fileId) {
+      pipeFile(paper.file.fileId, res, { mime: paper.file.mime || 'application/pdf', filename: fileName, inline: false });
+      return;
+    }
+
+    // Papers uploaded before the move to GridFS were saved on the server's disk.
     if (!paper.file?.path || !fs.existsSync(paper.file.path)) {
       throw new ApiError(404, 'The file for this paper is missing on the server.', 'FILE_MISSING');
     }
-    res.download(paper.file.path, paper.file.fileName || 'question-paper.pdf');
+    res.download(paper.file.path, fileName);
   })
 );
 
@@ -102,6 +127,7 @@ router.delete(
     if (!mongoose.isValidObjectId(req.params.id)) throw new ApiError(404, 'Paper not found.', 'NOT_FOUND');
     const paper = await PyqPaper.findOne({ _id: req.params.id, userId: req.user._id });
     if (!paper) throw new ApiError(404, 'Paper not found.', 'NOT_FOUND');
+    if (paper.file?.fileId) await deleteFile(paper.file.fileId);
     if (paper.file?.path) await removeFileQuietly(paper.file.path);
     await PyqPaper.deleteOne({ _id: paper._id, userId: req.user._id });
     res.json({ success: true });
