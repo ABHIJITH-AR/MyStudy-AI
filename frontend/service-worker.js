@@ -1,4 +1,4 @@
-const CACHE = 'msai-static-v5';
+const CACHE = 'msai-static-v6';
 const CORE = [
   '/',
   '/index.html',
@@ -13,7 +13,8 @@ const CORE = [
   '/assets/js/api.js',
   '/assets/js/ui.js',
   '/assets/js/layout.js',
-  '/assets/icons/logo.jpeg',
+  '/assets/icons/logo.png',
+  '/favicon.png?v=2',
   '/manifest.webmanifest'
 ];
 
