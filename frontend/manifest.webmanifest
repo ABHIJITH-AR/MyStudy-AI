@@ -9,7 +9,7 @@
   "theme_color": "#080719",
   "orientation": "portrait-primary",
   "icons": [
-    { "src": "/assets/icons/logo.jpeg", "sizes": "1536x1024", "type": "image/jpeg", "purpose": "any" }
+    { "src": "/assets/icons/logo.png", "sizes": "1254x1254", "type": "image/png", "purpose": "any" }
   ],
   "shortcuts": [
     { "name": "Dashboard", "url": "/app/dashboard.html" },

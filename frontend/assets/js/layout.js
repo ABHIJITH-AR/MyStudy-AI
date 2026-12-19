@@ -56,7 +56,7 @@ const THEME_KEY = 'msai_theme';
 
 export const brandMark = (size = 42) => `
   <div class="brand-mark has-img" style="width:${size}px;height:${size}px">
-    <img src="/assets/icons/logo.jpeg" alt="MyStudy AI logo" />
+    <img src="/assets/icons/logo.png" alt="MyStudy AI logo" />
   </div>`;
 
 export const resolveTheme = (theme) => {
